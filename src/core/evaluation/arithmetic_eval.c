@@ -1,4 +1,5 @@
 #include "grrvm/opcodes.h"
+#include "grrvm/prim_val.h"
 #include "grrvm/vm.h"
 #include "grrvm/vm_thread.h"
 #include "grrvm/vm_log.h"
@@ -109,8 +110,8 @@ void eval_arithmetic_operand(VM_Thread *thread, word opcode) {
             }
 
             // Create a primitive value holding the instruction argument.
-            // Using TYPE_I32 ensures negative offsets/amounts are preserved correctly.
-            prim_val step = make_prim_val(amount, STATE_OPEN, TYPE_I32);
+            // Create the prim_type of `step` similar to `top`.
+            prim_val step = make_prim_val(amount, STATE_OPEN, get_prim_type(*top));
             prim_val res;
 
             if (!type_safe_add(*top, step, &res)) {

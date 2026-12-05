@@ -89,7 +89,7 @@ static inline prim_state set_vm_mem(VM* vm, word address_base, word offset, prim
     int data_type_rank = get_type_rank(datatype);
 
     if (data_type_rank > mem_type_rank) {
-        vm_error("MEMORY", "Type Error: Cannot assign higher-rank type to lower-rank slot!");
+        vm_error("MEMORY", "Type Error: Cannot assign higher-rank type to lower-rank slot! [Data Rank: %d, Mem Type Rank: %d, ADDR: 0x%X]", data_type_rank, mem_type_rank, address);
         return STATE_ERROR;
     }
 

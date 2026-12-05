@@ -1,0 +1,25 @@
+:=_data
+  int8 arr 1, 2, 3, 4, 5, 6, 7
+  int8 i 0
+
+
+::_global
+    .for_cond_0:
+    LOAD _data.i
+    PUSH 7
+    CMPLT
+    JZ .for_end_2
+    LOAD _data.i
+    PUSH_ADDR _data.arr
+    ADD
+    H_LOAD
+    INVOKE_NATIVE usb_out
+    .for_step_1:
+    LOAD _data.i
+    DUP
+    INC 257
+    STORE _data.i
+    POP
+    JUMP .for_cond_0
+    .for_end_2:
+    HALT
