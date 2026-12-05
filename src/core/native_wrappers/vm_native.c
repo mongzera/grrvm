@@ -6,6 +6,7 @@
 #include "native_wrappers/heap_dump_wrapper.h"
 #include "native_wrappers/internal_telemetry_wrapper.h"
 #include "native_wrappers/math_wrapper.h"
+#include "native_wrappers/usb_serial_wrapper.h"
 #include "native_wrappers/vm_debug_wrapper.h"
 #include <stddef.h>
 
@@ -32,6 +33,7 @@ void native_registry_init(void) {
     register_gpio_wrappers();
     register_gc_wrappers();
     register_vm_debug_wrappers();
+    register_usb_serial_wrapper();
 }
 
 g_u32 native_hash(const char* str) {
