@@ -1,7 +1,7 @@
 #include "grrvm/hal/init.h"
 #include "grrvm/hal/load_vm.h"
-#include "grrvm/hal/vm_hal_math.h"
 #include "grrvm/debug/run_tests.h"
+#include "grrvm/hal/vm_hal_math.h"
 #include "grrvm/program_transfer.h"
 #include "grrvm/telemetry/gc_telemetry.h"
 #include "grrvm/vm.h"
