@@ -5,7 +5,6 @@
 #include "grrvm/vm_host_poll.h"
 #include "grrvm/vm_log.h"
 #include "grrvm/vm_thread.h"
-#include "grrvm/vm_alloc.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,28 +12,6 @@
 #include <inttypes.h>
 
 #include <malloc.h>
-
-void vm_start(VM* vm_instance){
-    // initialize system
-    // initialize hal
-    // initialize vm_instance
-    // initialize all threads as inactive except for thread[0]
-
-    if(vm_instance == NULL) {
-        vm_error("vm_start", "vm_instance is NULL");
-        return;
-    }
-    vm_new_thread(vm_instance, vm_instance->_program_start, 0);
-
-
-    uint64_t initial_time = hal_clock_ns();
-    vm_loop(vm_instance);
-    uint64_t final_time = hal_clock_ns();
-    printf("PROGRAM EXECUTION Initial time: %" PRIu64 " ns, Final time: %" PRIu64 " ns, Delta: %.6f s",
-            initial_time,
-            final_time,
-            (double)(final_time - initial_time) / 1e9);
-}
 
 #if defined(__GNUC__) || defined(__clang__)
 #define GRR_WEAK __attribute__((weak))
@@ -46,6 +23,28 @@ void vm_start(VM* vm_instance){
  * Pico upload service) override this with a strong definition. */
 GRR_WEAK int vm_host_poll(void) {
     return 0;
+}
+
+void vm_start(VM* vm_instance){
+    // initialize system
+    // initialize hal
+    // initialize vm_instance
+    // initialize all threads as inactive except for thread[0]
+
+    if(vm_instance == NULL) {
+        vm_error("vm_start", "vm_instance is NULL");
+        return;
+    }
+
+    vm_new_thread(vm_instance, vm_instance->_program_start, 0);
+
+    uint64_t initial_time = hal_clock_ns();
+    vm_loop(vm_instance);
+    uint64_t final_time = hal_clock_ns();
+    printf("PROGRAM EXECUTION Initial time: %" PRIu64 " ns, Final time: %" PRIu64 " ns, Delta: %.6f s",
+            initial_time,
+            final_time,
+            (double)(final_time - initial_time) / 1e9);
 }
 
 #if defined(GRRVM_COMPUTED_GOTO) && GRRVM_COMPUTED_GOTO
@@ -221,7 +220,6 @@ void vm_loop(VM* vm){
 }
 
 #endif
-
 
 void vm_terminate(VM* vm){
     if (vm == NULL) return;

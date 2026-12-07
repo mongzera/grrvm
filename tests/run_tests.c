@@ -67,6 +67,7 @@ int run_all_tests(void) {
 
     failures += run_suite("load_vm", test_load_vm);
     failures += run_suite("sha256", test_sha256);
+    failures += run_suite("ghp_v1", test_ghp_v1);
     failures += run_suite("program_transfer", test_program_transfer);
     failures += run_suite("ref_guard", test_ref_guard);
     failures += run_suite("heap", test_heap);

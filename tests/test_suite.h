@@ -13,6 +13,7 @@
 
 /* tests/common */
 int test_load_vm(void);
+int test_ghp_v1(void);
 int test_program_transfer(void);
 int test_ref_guard(void);
 int test_sha256(void);
