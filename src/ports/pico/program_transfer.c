@@ -117,6 +117,57 @@ static void ghp_handle_message(const ghp_v1_message* msg) {
     }
 }
 
+/* Process a single incoming byte through the consolidated GHP/grr_xfer
+ * intake. Returns nonzero when the transfer engine is no longer IDLE (or
+ * a restart has been requested) so callers can stop reading. */
+static int intake_byte(uint8_t b) {
+    if (s_ghp_in_progress) {
+        if (s_ghp_len == 1) {
+            /* Need the second magic byte to commit to GHP parsing. */
+            if (b != GHP_V1_MAGIC1) {
+                /* Not a GHP frame: hand both bytes to the transfer engine. */
+                grr_xfer_feed(&s_engine, s_ghp_buf[0]);
+                grr_xfer_feed(&s_engine, b);
+                s_ghp_in_progress = 0;
+                s_ghp_len = 0;
+                return (grr_xfer_state_of(&s_engine) != GRR_XFER_STATE_IDLE)
+                    || program_restart_pending();
+            }
+        }
+
+        if (s_ghp_len < sizeof(s_ghp_buf)) {
+            s_ghp_buf[s_ghp_len++] = b;
+        } else {
+            /* Overflow: abandon GHP parse. */
+            s_ghp_in_progress = 0;
+            s_ghp_len = 0;
+            return (grr_xfer_state_of(&s_engine) != GRR_XFER_STATE_IDLE)
+                || program_restart_pending();
+        }
+
+        ghp_v1_message msg;
+        if (ghp_v1_decode(s_ghp_buf, s_ghp_len, &msg) == 0) {
+            ghp_handle_message(&msg);
+            s_ghp_in_progress = 0;
+            s_ghp_len = 0;
+        }
+        /* else: keep accumulating until a full frame arrives */
+        return (grr_xfer_state_of(&s_engine) != GRR_XFER_STATE_IDLE)
+            || program_restart_pending();
+    } else {
+        if (b == GHP_V1_MAGIC0) {
+            s_ghp_buf[0] = b;
+            s_ghp_len = 1;
+            s_ghp_in_progress = 1;
+            return program_restart_pending();
+        } else {
+            grr_xfer_feed(&s_engine, b);
+            return (grr_xfer_state_of(&s_engine) != GRR_XFER_STATE_IDLE)
+                || program_restart_pending();
+        }
+    }
+}
+
 int pico_transfer_poll(void) {
     grr_xfer_state state = grr_xfer_state_of(&s_engine);
 
@@ -128,53 +179,10 @@ int pico_transfer_poll(void) {
         return 1;
     }
 
-    int activity = 0;
     int c;
     while ((c = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT) {
-        activity = 1;
-        uint8_t b = (uint8_t)c;
-
-        if (s_ghp_in_progress) {
-            if (s_ghp_len == 1) {
-                /* Need the second magic byte to commit to GHP parsing. */
-                if (b != GHP_V1_MAGIC1) {
-                    /* Not a GHP frame: hand both bytes to the transfer engine. */
-                    grr_xfer_feed(&s_engine, s_ghp_buf[0]);
-                    grr_xfer_feed(&s_engine, b);
-                    s_ghp_in_progress = 0;
-                    s_ghp_len = 0;
-                    if (grr_xfer_state_of(&s_engine) != GRR_XFER_STATE_IDLE) break;
-                    continue;
-                }
-            }
-
-            if (s_ghp_len < sizeof(s_ghp_buf)) {
-                s_ghp_buf[s_ghp_len++] = b;
-            } else {
-                /* Overflow: abandon GHP parse. */
-                s_ghp_in_progress = 0;
-                s_ghp_len = 0;
-                continue;
-            }
-
-            ghp_v1_message msg;
-            if (ghp_v1_decode(s_ghp_buf, s_ghp_len, &msg) == 0) {
-                ghp_handle_message(&msg);
-                s_ghp_in_progress = 0;
-                s_ghp_len = 0;
-            }
-            /* else: keep accumulating until a full frame arrives */
-        } else {
-            if (b == GHP_V1_MAGIC0) {
-                s_ghp_buf[0] = b;
-                s_ghp_len = 1;
-                s_ghp_in_progress = 1;
-            } else {
-                grr_xfer_feed(&s_engine, b);
-                if (grr_xfer_state_of(&s_engine) != GRR_XFER_STATE_IDLE) {
-                    break;
-                }
-            }
+        if (intake_byte((uint8_t)c)) {
+            break;
         }
     }
 
@@ -195,9 +203,16 @@ void pico_transfer_service(void) {
             return;
         }
 
+        /* A remote restart/re-execute request must not be swallowed by
+         * the upload state: consume it and let the caller reload. */
+        if (program_restart_pending()) {
+            program_restart_poll();
+            return;
+        }
+
         int c = getchar_timeout_us(100 * 1000); /* 100 ms idle slice */
         if (c != PICO_ERROR_TIMEOUT) {
-            grr_xfer_feed(&s_engine, (uint8_t)c);
+            intake_byte((uint8_t)c);
         }
     }
 }

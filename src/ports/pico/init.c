@@ -6,6 +6,7 @@
 #include "grrvm/telemetry/gc_telemetry.h"
 #include "grrvm/vm.h"
 #include "grrvm/vm_native.h"
+#include "program_restart.h"
 #include "program_store.h"
 #include "program_transfer.h"
 
@@ -94,7 +95,44 @@ int init(int argc, char* argv[]) {
         // upload header takes priority over running the stored program.
         pico_transfer_poll();
 
-        if (program_store_has_valid_image()
+        // Consume any restart request that was recorded by a host poll
+        // (or by the upload service below) so the occurred flag reflects
+        // the latest state.
+        if (program_restart_pending()) {
+            program_restart_poll();
+        }
+
+        int skip_normal_stored = 0;
+
+        // Remote restart/re-execution: re-initialize a fresh VM and load
+        // the program from memory (flash). vm_create() allocates fresh RAM
+        // and re-runs vm_alloc_init(), so RAM and allocators start clean.
+        if (program_restart_take_occurred()) {
+            if (program_store_has_valid_image()
+                && !pico_transfer_header_pending()) {
+                printf("[GRRVM] Restart requested; re-initializing VM "
+                       "and loading stored guest program...\n");
+                VM* vm = load_vm_from_bytes(program_store_image_ptr(),
+                                            program_store_image_size());
+                if (vm != NULL) {
+                    printf("[GRRVM] Executing guest program.\n");
+                    run_guest(vm);
+                    printf("[GRRVM] Guest program finished.\n");
+
+                    if (program_restart_take_occurred()) {
+                        skip_normal_stored = 1;
+                        continue;
+                    }
+                } else {
+                    printf("[GRRVM] Stored image failed validation; "
+                           "invalidating it.\n");
+                    program_store_invalidate();
+                }
+            }
+            skip_normal_stored = 1;
+        }
+
+        if (!skip_normal_stored && program_store_has_valid_image()
             && !pico_transfer_header_pending()) {
             printf("[GRRVM] Loading stored guest program...\n");
             VM* vm = load_vm_from_bytes(program_store_image_ptr(),
@@ -103,6 +141,13 @@ int init(int argc, char* argv[]) {
                 printf("[GRRVM] Executing guest program.\n");
                 run_guest(vm);
                 printf("[GRRVM] Guest program finished.\n");
+
+                // If the guest was interrupted by a restart request,
+                // reload it from memory on the next iteration instead of
+                // falling through to the upload state.
+                if (program_restart_take_occurred()) {
+                    continue;
+                }
             } else {
                 printf("[GRRVM] Stored image failed validation; "
                        "invalidating it.\n");
@@ -116,6 +161,11 @@ int init(int argc, char* argv[]) {
                (unsigned)GRR_XFER_PROTOCOL_VERSION);
         pico_transfer_service();
 
+        // A restart request may have arrived while servicing uploads.
+        if (program_restart_pending()) {
+            program_restart_poll();
+        }
+
         if (pico_transfer_take_ready()) {
             printf("[GRRVM] Guest program verified and installed.\n");
         }
@@ -125,6 +175,10 @@ int init(int argc, char* argv[]) {
             printf("[GRRVM] Executing new guest program.\n");
             run_guest(new_vm);
             printf("[GRRVM] Guest program finished.\n");
+
+            if (program_restart_take_occurred()) {
+                continue;
+            }
         }
     }
 }

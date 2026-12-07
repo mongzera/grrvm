@@ -6,6 +6,16 @@
  * over the USB UART (GHP v1 control message), consuming the request. */
 int program_restart_poll(void);
 
+/* Non-destructive peek: a restart request was consumed by the most
+ * recent poll (i.e. a running guest was interrupted for restart). */
+int program_restart_occurred(void);
+
+/* Consume and clear the "restart occurred" flag. */
+int program_restart_take_occurred(void);
+
+/* Clear the "restart occurred" flag. */
+void program_restart_clear_occurred(void);
+
 /* Record a restart request (called by the consolidated UART poller when a
  * GHP v1 RESTART / REEXECUTE message is received). */
 void program_restart_request(void);
