@@ -1,0 +1,70 @@
+:=_data
+  uint32 seed 123
+  uint8 i 0
+  uint8 i 0
+
+
+::_global
+    .for_cond_0:
+    LOAD _data.i
+    PUSH 5
+    CMPLT
+    JZ .for_end_2
+    LOAD _data.seed
+    CALL xorshift32
+    STORE _data.seed
+    LOAD _data.seed
+    INVOKE_NATIVE usb_out
+    .for_step_1:
+    LOAD _data.i
+    DUP
+    INC 1
+    STORE _data.i
+    POP
+    JUMP .for_cond_0
+    .for_end_2:
+    PUSH_T uint32 1111
+    INVOKE_NATIVE usb_out
+    PUSH_T uint32 123
+    INVOKE_NATIVE xorshift_seed
+    .for_cond_3:
+    LOAD _data.i
+    PUSH 5
+    CMPLT
+    JZ .for_end_5
+    INVOKE_NATIVE xorshift_prng
+    INVOKE_NATIVE usb_out
+    .for_step_4:
+    LOAD _data.i
+    DUP
+    INC 1
+    STORE _data.i
+    POP
+    JUMP .for_cond_3
+    .for_end_5:
+    HALT
+
+::xorshift32
+    STORE_L 0
+    LOAD_L 0
+    STORE_L 1
+    LOAD_L 1
+    LOAD_L 1
+    PUSH 13
+    LSHIFT
+    XOR
+    STORE_L 1
+    LOAD_L 1
+    LOAD_L 1
+    PUSH 17
+    RSHIFT
+    XOR
+    STORE_L 1
+    LOAD_L 1
+    LOAD_L 1
+    PUSH 5
+    LSHIFT
+    XOR
+    STORE_L 1
+    LOAD_L 1
+    RET
